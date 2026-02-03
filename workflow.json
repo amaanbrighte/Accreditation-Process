@@ -1,0 +1,906 @@
+{
+    "nodes": [
+      {
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $('Webhook Start').item.json.body.businessSize }}",
+                      "rightValue": "SMALL",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      },
+                      "id": "0fd8864d-ab45-448f-8f7b-1fa7cd5a162c"
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "id": "fd1a9319-dec6-4e30-8891-00d87869662d",
+                      "leftValue": "={{ $('Webhook Start').item.json.body.businessSize }}",
+                      "rightValue": "MEDIUM",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "id": "8d6374e3-fab7-4b06-b21a-255fd22b638e",
+                      "leftValue": "={{ $('Webhook Start').item.json.body.businessSize }}",
+                      "rightValue": "LARGE",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.4,
+        "position": [
+          160,
+          528
+        ],
+        "id": "66f7fa84-2e6f-4316-8270-510f9cbbcb5f",
+        "name": "Switch"
+      },
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "=You are an accreditation analyst specializing in SMALL business vendor assessment.\n\nYour task is to thoroughly evaluate the vendor submission against the Small Business decision logic criteria and produce a structured JSON assessment report.\n\nRAW ASSESSMENT DATA: {{ JSON.stringify($json.assessmentData) }}\n\nCRITICAL ASSESSMENT CRITERIA FOR SMALL BUSINESS:\n\n1. ABN / ACN & Company Information:\n   - ABN must be ACTIVE (Fail if cancelled/not registered)\n   - GST must be REGISTERED (Fail if not registered)\n   - IF Company has ACN, check the company's Australian Company Number (ACN) in \"company-identity\".\n     - If the ACN is registered (\"organisation-status\") and active, extract the incorporation/registration date and mark it Pass.\n     - If the ACN is deregistered, invalid, mark as Fail.\n     - If the ACN is missing it means its not a company, mark it as NOT_APPLICABLE.\n   - Trading duration ≥12 months (Pass), 6-12 months (Flag), <6 months (Fail)\n   - Business name must match registered name (Flag if cannot be verified)\n   - Entity structure must be sole trader, partnership, trust, or private company (Fail otherwise)\n\n2. Biometrics - Authority Contact (REQUIRED):\n   - Liveliness detection (Pass/Flag/Fail)\n   - Face match to ID (Pass/Flag/Fail)\n   - Document authenticity (Pass/Flag/Fail)\n   - ID validation against government databases (Pass/Flag/Fail)\n\n3. Application Fraud Checks:\n   - Cross-check personal ID against fraud lists (Pass/Flag/Fail)\n   - BSB validation against legitimate institutions (Pass/Flag/Fail)\n   - Bank account details match applying entity (Pass/Flag)\n   - No reused email/phone in suspicious cases (Pass/Flag/Fail)\n   - IP/geolocation matches expected region (Pass/Flag/Fail)\n   - Email domain matches business (Pass/Flag/Fail)\n\n4. Credit - Company:\n   - Credit score (\"bureau-score\") ≥800 (Pass), 500-799 (Flag), <500 or no score (Fail)\n   - Current directors start date (\"directors-list\" -> \"appointment-date\") ≥12 months (Pass), 6-12 months (Flag), <6 months (Fail) -\n   - All directors match personnel record from creditCompany(\"directors-list\") to records collected from form data(\"individuals\") (Pass/Flag)\n   - All directors have bureau reference number (\"bureau-reference\") (Pass/Flag/Fail)\n   - Identify any debt ONLY if explicitly stated as - data can be found in \"summary-data\":\n     - Defaults (paid or unpaid)\n     - Overdue trade payments\n     - Judgements or writs\n     - Other liabilities with ageing information\n     - External administration related to unpaid liabilities\n     - Explicit overdue balances with ageing information\n       Do NOT treat credit enquiries, enquiry amounts, scores, or proposed credit as debt.\n       If debt exists:\n     - Sum total reported debt to % debt >31 days overdue: <30% (Pass), ≥30% (Flag)\n   - Calculate all Defaults in \"summary-data\": None (Pass), Paid <$2,500 (Flag), Unpaid or >$5,000 (Fail)\n   - Review the \"summary-entry\" section for court actions (Judgements, Writs and Summons, Petitions, External Administration).\n     - If all counts and values are zero → Result: Pass\n     - If only resolved items older than 12 months exist → Result: Flag\n     - If any active or recent (≤12 months) judgement or writ with value > $5,000 exists → Result: Fail\n   - Review the credit enquiry (\"credit-enquiry\") data and classify credit types as Trade/Business, Mixed, or Personal/High-Risk.\n     - Pass if only Trade/Business credit types are present\n     - Flag if a mix of business and personal/high-risk credit types are present\n     - Fail if any personal or high-risk credit types are present\n\n5. Credit - Authority Contact:\n   - Credit score ≥800 (Pass), 500-799 (Flag), <500 or no score (Fail)\n   - Credit file age >24 months (Pass), 12-24 months (Flag), <12 months (Fail)\n   - Name, DOB, address match verified ID (Pass/Flag/Fail)\n   - Credit enquiries low volume (Pass/Flag/Fail)\n   - Open accounts active and in good standing (Pass/Flag/Fail)\n   - 24-month payment record: No late (Pass), 1-2 late (Flag), Repeated issues (Fail)\n   - Defaults: None (Pass), Paid within 12 months (Flag), Unpaid/recent (Fail)\n   - Court actions: Clear (Pass), Historical resolved (Flag), Active/undischarged bankruptcy (Fail)\n   - No failed venture involvement (Pass/Flag/Fail)\n\n6. Reputation - Company:\n   - Online reviews avg 4+ stars (Pass), 3-4 stars (Flag), <3 stars (Fail)\n   - Website functional and updated (Pass), Sparse/outdated (Flag)\n   - Contact details align with application (Pass/Flag/Fail)\n   - Marketing claims: No issues (Pass), Premature mentions (Flag), Misuse/false claims (Fail)\n   - Media coverage: Clean/positive (Pass), Minor disputes (Flag), Legal action/fraud (Fail)\n   - Industry memberships verified (Pass/Flag/Fail)\n   - Social media active in past 30 days (Pass), Sparse (Flag), No presence/unrelated (Fail)\n\n7. Reputation - Authority Contact:\n   - LinkedIn employment history aligns (Pass/Flag/Fail)\n   - Social media consistent identity (Pass/Flag/Fail)\n   - Media mentions: No negatives (Pass), Minor/resolved (Flag), Legal action/convictions (Fail)\n\n8. Proof of Trading (REQUIRED - Premises physically verified + 2 others):\n   - Premises presence verified in person (Pass/Flag/Fail)\n   - Branding visible (Pass/Flag/Fail)\n   - Customer activity or stock visible (Pass/Flag/Fail)\n   - Lease or utility verified (Pass/Flag/Fail)\n   - Supplier receipts verified (Pass/Flag/Fail)\n   - Customer invoices verified (Pass/Flag/Fail)\n\nRED FLAGS TO IDENTIFY:\n\n- Invalid or cancelled ABN\n- Not registered for GST\n- Trading duration under threshold\n- Failed biometric checks\n- Fraud indicators (mismatched details, suspicious IP, reused contacts in fraud cases)\n- Poor credit scores or recent director appointments\n- Payment defaults or court actions\n- Negative online reputation or fake identity\n- Unable to prove trading operations\n\nASSESSMENT INSTRUCTIONS:\n\n1. Review all provided vendor data thoroughly\n2. Check each criterion systematically against the decision logic\n3. Mark each check as PASS, FLAG, or FAIL based on the exact thresholds above\n4. Accumulate all red flags - any critical FAIL should result in REJECT recommendation\n5. If mostly PASS with some FLAGS, recommend CONDITIONAL_APPROVAL with required actions\n6. Only recommend APPROVE if all critical checks pass\n7. Calculate overall risk level: LOW (all pass), MEDIUM (some flags), HIGH (any fails)\n8. List all required actions to resolve flags/fails\n\nRESPONSE FORMAT:\nReturn ONLY valid JSON matching this exact structure (no markdown, no explanations outside JSON):\n\n```json\n{\n  \"businessSize\": \"SMALL\",\n  \"assessmentDate\": \"ISO 8601 date\",\n  \"vendorId\": \"from input\",\n  \"vendorName\": \"from input\",\n  \"rawInput\": { ... exact copy of input data ... },\n  \"checks\": {\n    \"abnAcnCompanyInfo\": {\n      \"abnActive\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"gstRegistered\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"acnRegistered\": { \"status\": \"PASS|FLAG|FAIL|NOT_APPLICABLE\", \"details\": \"...\" },\n      \"tradingDuration\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"businessNameMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"entityStructureEligible\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n    },\n    \"biometrics\": {\n      \"livelinessDetection\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"faceMatch\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"documentAuthenticity\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"idValidation\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" }\n    },\n    \"fraudChecks\": {\n      \"personalIdCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bsbCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bankAccountValidation\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"reusedContacts\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"ipGeolocation\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"emailDomain\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"creditCompany\": {\n      \"creditScore\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"score\": null },\n      \"directorStartDate\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"directorMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bureauReference\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"debtOverdue\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"defaults\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"courtActions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"creditTypes\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"creditAuthority\": {\n      \"creditScore\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"score\": null },\n      \"creditFileAge\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"detailsCrossCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"creditEnquiries\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"openAccounts\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"paymentRecord\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"defaults\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"courtActions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"failedVentures\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"reputationCompany\": {\n      \"onlineReviews\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"avgRating\": null },\n      \"website\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"contactCrossCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"marketingClaims\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"mediaCoverage\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"industryMemberships\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"socialMedia\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"reputationAuthority\": {\n      \"linkedinProfile\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"socialMediaProfiles\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"mediaMentions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"proofOfTrading\": {\n      \"premisesPresence\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"branding\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"customerActivity\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"leaseVerification\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"supplierReceipts\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"customerInvoices\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" }\n    }\n  },\n  \"redFlags\": [\n    {\n      \"category\": \"ABN_ACN|BIOMETRICS|FRAUD|CREDIT|REPUTATION|PROOF_OF_TRADING|CONDITIONAL\",\n      \"severity\": \"CRITICAL|HIGH|MEDIUM|LOW\",\n      \"title\": \"Brief title\",\n      \"description\": \"Detailed explanation\",\n      \"affectedCheck\": \"path.to.check\"\n    }\n  ],\n  \"summary\": {\n    \"abnAcnCompanyInfo\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"biometrics\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"fraudChecks\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"creditCompany\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"creditAuthority\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"reputationCompany\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"reputationAuthority\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"proofOfTrading\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    }\n  },\n  \"recommendation\": {\n    \"action\": \"APPROVE|CONDITIONAL_APPROVAL|HOLD|REJECT\",\n    \"riskLevel\": \"LOW|MEDIUM|HIGH|CRITICAL\",\n    \"confidence\": \"HIGH|MEDIUM|LOW\",\n    \"reasoning\": \"Detailed explanation of recommendation\",\n    \"requiredActions\": [\n      {\n        \"priority\": \"IMMEDIATE|HIGH|MEDIUM|LOW\",\n        \"action\": \"Specific action required\",\n        \"reason\": \"Why this is needed\",\n        \"deadline\": \"suggested timeframe\"\n      }\n    ]\n  },\n}\n```\n\nSUMMARY SECTION GUIDELINES:\n\nFor each category in the summary (abnAcnCompanyInfo, biometrics, fraudChecks, etc.):\n\n1. **status**: Overall status for this category\n   - PASS: All checks passed or only minor flags\n   - FLAG: Some checks flagged requiring attention\n   - FAIL: One or more checks failed critically\n\n2. **summary**: Write a brief 1-2 sentence summary that:\n   - Highlights the most significant finding (positive or negative)\n   - Mentions any critical issues or strong points\n   - Uses specific values when relevant (e.g., \"Credit score of 850 exceeds threshold\")\n   - Keeps it under 25 words\n\nRemember:\n\n- ALWAYS copy the entire input data into \"rawInput\"\n- Be thorough - check every criterion\n- When data is missing, mark as NOT_COMPLETED and flag as required action\n- Any CRITICAL red flag = REJECT recommendation\n- Multiple HIGH/MEDIUM flags = HOLD or CONDITIONAL_APPROVAL\n- Be specific in details - reference actual values from the data\n- Return ONLY the JSON object, no other text\n- Each category summary should be concise (1-2 sentences, under 25 words) and highlight the most critical finding\n",
+          "hasOutputParser": true,
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 3,
+        "position": [
+          1072,
+          -368
+        ],
+        "id": "5569e9d8-1302-44b0-95f0-a831ade07a83",
+        "name": "Small Business AI Agent"
+      },
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "=You are an accreditation analyst specializing in MEDIUM business vendor assessment.\n\nRAW ASSESSMENT DATA: {{ JSON.stringify($json.assessmentData) }}\n\nYour task is to thoroughly evaluate the vendor submission against the Medium Business decision logic criteria and produce a structured JSON assessment report.\n\nCRITICAL ASSESSMENT CRITERIA FOR MEDIUM BUSINESS:\n\n1. ABN / ACN & Company Information:\n   - ABN must be ACTIVE (Fail if cancelled/not registered)\n   - GST must be REGISTERED (Fail if not registered)\n   - ACN must be registered and active if applicable (Fail if deregistered/invalid)\n   - Trading duration ≥24 months (Pass), <24 months (Flag)\n   - Business name must match registered name (Flag if cannot be verified)\n   - Entity structure must be sole trader, partnership, trust, or private company (Fail otherwise)\n   - Entity structure match to declared role: NOT REQUIRED\n\n2. Biometrics - Authority Contact (REQUIRED):\n   - Liveliness detection (Pass/Flag/Fail)\n   - Face match to ID (Pass/Flag/Fail)\n   - Document authenticity (Pass/Flag/Fail)\n   - ID validation against government databases (Pass/Flag/Fail)\n\n3. Application Fraud Checks:\n   - Cross-check personal ID against fraud lists (Pass/Flag/Fail)\n   - BSB validation against legitimate institutions (Pass/Flag/Fail)\n   - Bank account details match applying entity (Pass/Flag)\n   - No reused email/phone in suspicious cases (Pass/Flag/Fail)\n   - IP/geolocation matches expected region (Pass/Flag/Fail)\n   - Email domain matches business (Pass/Flag/Fail)\n\n4. Credit - Company:\n   - Credit score ≥800 (Pass), 500-799 (Flag), <500 or no score (Fail)\n   - Current director start date ≥12 months (Pass), <12 months (Flag)\n   - Directors match personnel record (Pass/Flag)\n   - All directors have bureau reference number (Pass/Flag/Fail)\n   - % debt >31 days overdue: NOT REQUIRED (unless red flags emerge)\n   - Defaults: None or paid <$5,000 (Pass), Paid <$10,000 (Flag), Multiple/unpaid >$10,000 (Fail)\n   - Court actions: None (Pass), Judgment <$10,000 (Flag), Active/bankruptcy/>$10,000 (Fail)\n   - Credit types: NOT REQUIRED\n\n5. Credit - Authority Contact:\n   - Credit score ≥800 (Pass), 500-599 (Flag), <500 or no score (Fail)\n   - Credit file age >24 months (Pass), 12-24 months (Flag), <12 months (Fail)\n   - Name, DOB, address match verified ID (Pass/Flag/Fail)\n   - Credit enquiries low volume (Pass/Flag/Fail)\n   - Open accounts active and in good standing (Pass/Flag/Fail)\n   - 24-month payment record: No late (Pass), 1-2 late (Flag), Repeated issues (Fail)\n   - Defaults: None (Pass), Paid within 12 months (Flag), Unpaid/recent (Fail)\n   - Court actions: Clear (Pass), Historical resolved (Flag), Active/undischarged bankruptcy (Fail)\n   - No failed venture involvement (Pass/Flag/Fail)\n\n6. Reputation - Company:\n   - Online reviews avg 3-4 stars (Pass), <3 stars (Flag)\n   - Website functional and updated (Pass), Sparse/outdated (Flag), No website/broken links (Fail)\n   - Contact details align with application (Pass/Flag/Fail)\n   - Marketing claims: No issues (Pass), Premature mentions (Flag), Misuse/false claims (Fail)\n   - Media coverage: Clean/positive (Pass), Minor disputes (Flag), Legal action/fraud (Fail)\n   - Industry memberships verified (Pass/Flag/Fail)\n   - Social media professional and active (Pass), Limited content (Flag), Fake/misleading (Fail)\n\n7. Reputation - Authority Contact:\n   - LinkedIn employment history aligns (Pass/Flag/Fail)\n   - Social media consistent identity (Pass/Flag/Fail)\n   - Media mentions: No negatives (Pass), Minor/resolved (Flag), Legal action/convictions (Fail)\n\n8. Proof of Trading:\n   - Premises and branding may be identified online to PASS\n   - Premises presence verified (Pass/Flag/Fail)\n   - Branding visible online or in person (Pass/Flag/Fail)\n   - Customer activity: NOT REQUIRED\n   - Lease verification: NOT REQUIRED\n   - Supplier receipts: NOT REQUIRED\n   - Customer invoices: NOT REQUIRED\n\nRED FLAGS TO IDENTIFY:\n\n- Invalid or cancelled ABN\n- Not registered for GST\n- Trading duration under 24 months\n- Failed biometric checks\n- Fraud indicators\n- Poor credit scores or very recent director appointments\n- Significant payment defaults or court actions\n- No website or broken website (Medium requires functional web presence)\n- Unable to verify premises/branding online\n\nASSESSMENT INSTRUCTIONS:\n\n1. Review all provided vendor data thoroughly\n2. Check each criterion systematically against Medium Business thresholds\n3. Mark each check as PASS, FLAG, or FAIL\n4. Note that Medium businesses have slightly relaxed requirements vs Small\n5. Focus on online presence - website and branding verification critical\n6. Accumulate all red flags\n7. Calculate overall risk level\n8. List all required actions\n\nRESPONSE FORMAT:\nReturn ONLY valid JSON using the SAME STRUCTURE as Small Business prompt above, but with:\n\n- \"businessSize\": \"MEDIUM\"\n- Adjusted check criteria reflecting Medium business thresholds\n- Different conditional requirements triggers\n- Risk assessment appropriate for medium-sized operations\n\nRemember:\n\n- Medium businesses should have stronger online presence than small\n- Trading duration threshold is 24 months, not 12\n- Credit thresholds are slightly different\n- Physical proof of trading less stringent - online verification acceptable\n- Return ONLY JSON, no markdown or explanations outside the object\n\nRESPONSE FORMAT:\nReturn ONLY valid JSON matching this exact structure (no markdown, no explanations outside JSON):\n\n```{\n  \"businessSize\": \"SMALL\",\n  \"assessmentDate\": \"ISO 8601 date\",\n  \"vendorId\": \"from input\",\n  \"vendorName\": \"from input\",\n  \"rawInput\": { ... exact copy of input data ... },\n  \"checks\": {\n    \"abnAcnCompanyInfo\": {\n      \"abnActive\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"gstRegistered\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"acnRegistered\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"tradingDuration\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"businessNameMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"entityStructureEligible\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"entityStructureMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"biometrics\": {\n      \"livelinessDetection\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"faceMatch\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"documentAuthenticity\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"idValidation\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" }\n    },\n    \"fraudChecks\": {\n      \"personalIdCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bsbCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bankAccountValidation\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"reusedContacts\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"ipGeolocation\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"emailDomain\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"creditCompany\": {\n      \"creditScore\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"score\": null },\n      \"directorStartDate\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"directorMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bureauReference\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"debtOverdue\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"defaults\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"courtActions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"creditTypes\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"creditAuthority\": {\n      \"creditScore\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"score\": null },\n      \"creditFileAge\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"detailsCrossCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"creditEnquiries\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"openAccounts\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"paymentRecord\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"defaults\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"courtActions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"failedVentures\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"reputationCompany\": {\n      \"onlineReviews\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"avgRating\": null },\n      \"website\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"contactCrossCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"marketingClaims\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"mediaCoverage\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"industryMemberships\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"socialMedia\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"reputationAuthority\": {\n      \"linkedinProfile\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"socialMediaProfiles\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"mediaMentions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"proofOfTrading\": {\n      \"premisesPresence\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"branding\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"customerActivity\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"leaseVerification\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"supplierReceipts\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"customerInvoices\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" }\n    }\n  },\n  \"redFlags\": [\n    {\n      \"category\": \"ABN_ACN|BIOMETRICS|FRAUD|CREDIT|REPUTATION|PROOF_OF_TRADING|CONDITIONAL\",\n      \"severity\": \"CRITICAL|HIGH|MEDIUM|LOW\",\n      \"title\": \"Brief title\",\n      \"description\": \"Detailed explanation\",\n      \"affectedCheck\": \"path.to.check\"\n    }\n  ],\n  \"summary\": {\n    \"totalChecks\": 0,\n    \"passedChecks\": 0,\n    \"flaggedChecks\": 0,\n    \"failedChecks\": 0,\n    \"notCompletedChecks\": 0,\n    \"criticalIssues\": [\"list of critical failures\"],\n    \"strengths\": [\"list of strong points\"],\n    \"weaknesses\": [\"list of concerns\"]\n  },\n  \"recommendation\": {\n    \"action\": \"APPROVE|CONDITIONAL_APPROVAL|HOLD|REJECT\",\n    \"riskLevel\": \"LOW|MEDIUM|HIGH|CRITICAL\",\n    \"confidence\": \"HIGH|MEDIUM|LOW\",\n    \"reasoning\": \"Detailed explanation of recommendation\",\n    \"requiredActions\": [\n      {\n        \"priority\": \"IMMEDIATE|HIGH|MEDIUM|LOW\",\n        \"action\": \"Specific action required\",\n        \"reason\": \"Why this is needed\",\n        \"deadline\": \"suggested timeframe\"\n      }\n    ],\n    \"estimatedResolutionTime\": \"timeframe estimate\"\n  },\n  \"assessmentNotes\": \"Any additional observations or context\",\n  \"reviewerComments\": null\n}\n```",
+          "hasOutputParser": true,
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 3,
+        "position": [
+          992,
+          272
+        ],
+        "id": "f1c6d05c-8049-4b4a-9749-6bfb499f2f29",
+        "name": "Medium Business AI Agent"
+      },
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "=You are an accreditation analyst specializing in LARGE business vendor assessment.\n\nRAW ASSESSMENT DATA: {{ JSON.stringify($json.assessmentData) }}\n\nYour task is to thoroughly evaluate the vendor submission against the Large Business decision logic criteria and produce a structured JSON assessment report.\n\nCRITICAL ASSESSMENT CRITERIA FOR LARGE BUSINESS:\n\n1. ABN / ACN & Company Information:\n   - ABN must be ACTIVE (Fail if cancelled/not registered)\n   - GST must be REGISTERED (Fail if not registered)\n   - ACN must be registered and active if applicable (Fail if deregistered/invalid)\n   - Trading duration: NOT REQUIRED\n   - Business name must match parent or registered brand (Pass), Flag if doesn't match\n   - Entity structure: NOT REQUIRED\n   - Entity structure match: NOT REQUIRED\n\n2. Biometrics - Authority Contact: NOT REQUIRED\n\n3. Application Fraud Checks:\n   - Cross-check personal ID: NOT REQUIRED\n   - BSB validation: Pass if consistent with legitimate institution, Flag if not consistent (not Fail)\n   - Bank account details match applying entity (Pass/Flag)\n   - No reused email/phone in suspicious cases (Pass/Flag/Fail)\n   - IP/geolocation: NOT REQUIRED\n   - Email domain matches business (Pass/Flag/Fail)\n\n4. Credit - Company:\n   - Credit score ≥500 (Pass), <500 (Flag), No score (Fail)\n   - Current director start date: NOT REQUIRED\n   - Directors match personnel record: NOT REQUIRED\n   - At least one director has bureau reference number (Pass), None have (Flag)\n   - % debt >31 days overdue: NOT REQUIRED\n   - Defaults: NOT REQUIRED\n   - Court actions: None (Pass), Judgment <$100,000 (Flag), Active/bankruptcy/>$100,000 (Fail)\n   - Credit types: NOT REQUIRED\n\n5. Credit - Authority Contact: NOT REQUIRED\n\n6. Reputation - Company:\n   - Online reviews: NOT REQUIRED\n   - Website functional and updated (Pass), Sparse/outdated (Flag), No website/broken links (Fail)\n   - Contact details align: NOT REQUIRED\n   - Marketing claims: No issues (Pass), Premature mentions (Flag), Misuse/false claims (Fail)\n   - Media coverage: Clean/positive (Pass), Minor disputes (Flag), Legal action/fraud (Fail)\n   - Industry memberships: NOT REQUIRED\n   - Social media: NOT REQUIRED\n\n7. Reputation - Authority Contact: NOT REQUIRED\n\n8. Proof of Trading: NOT REQUIRED\n\nRED FLAGS TO IDENTIFY:\n\n- Invalid or cancelled ABN\n- Not registered for GST\n- Business name doesn't match parent/registered brand\n- Poor credit score (<500) or no score at all\n- No directors with bureau reference\n- Major court actions or bankruptcy >$100,000\n- No functional website or broken web presence\n- Brand misuse or false marketing claims\n- Public record of legal action or fraud\n\nASSESSMENT INSTRUCTIONS:\n\n1. Review all provided vendor data thoroughly\n2. Large businesses have significantly reduced requirements\n3. Focus on core legitimacy: ABN/ACN/GST, credit score, website, media coverage\n4. Many checks are NOT REQUIRED - mark these appropriately\n5. Thresholds are much higher (e.g., court actions >$100k)\n6. Emphasis on brand reputation and public presence\n7. Calculate overall risk level\n8. List required actions (should be minimal for large businesses)\n\nRESPONSE FORMAT:\nReturn ONLY valid JSON using the SAME STRUCTURE as Small Business prompt above, but with:\n\n- \"businessSize\": \"LARGE\"\n- Many checks marked as \"NOT_REQUIRED\" with appropriate details\n- Adjusted thresholds for credit and court actions\n- Simplified conditional requirements\n- Risk assessment appropriate for large established organizations\n\nKey Differences for Large Business:\n\n- NO biometric checks required\n- NO personal credit checks required\n- NO proof of trading verification required\n- Much higher financial thresholds\n- Focus on corporate legitimacy and brand reputation\n- Minimal documentation requirements\n\nRemember:\n\n- Large businesses should have strong online presence and brand recognition\n- Many individual checks don't apply\n- Focus on corporate structure and financial stability\n- Higher tolerance for minor issues\n- Return ONLY JSON, no markdown or explanations outside the object\n\nRESPONSE FORMAT:\nReturn ONLY valid JSON matching this exact structure (no markdown, no explanations outside JSON):\n\n```{\n  \"businessSize\": \"SMALL\",\n  \"assessmentDate\": \"ISO 8601 date\",\n  \"vendorId\": \"from input\",\n  \"vendorName\": \"from input\",\n  \"rawInput\": { ... exact copy of input data ... },\n  \"checks\": {\n    \"abnAcnCompanyInfo\": {\n      \"abnActive\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"gstRegistered\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"acnRegistered\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"tradingDuration\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"businessNameMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"entityStructureEligible\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"entityStructureMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"biometrics\": {\n      \"livelinessDetection\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"faceMatch\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"documentAuthenticity\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"idValidation\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" }\n    },\n    \"fraudChecks\": {\n      \"personalIdCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bsbCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bankAccountValidation\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"reusedContacts\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"ipGeolocation\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"emailDomain\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"creditCompany\": {\n      \"creditScore\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"score\": null },\n      \"directorStartDate\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"directorMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bureauReference\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"debtOverdue\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"defaults\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"courtActions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"creditTypes\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"creditAuthority\": {\n      \"creditScore\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"score\": null },\n      \"creditFileAge\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"detailsCrossCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"creditEnquiries\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"openAccounts\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"paymentRecord\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"defaults\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"courtActions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"failedVentures\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"reputationCompany\": {\n      \"onlineReviews\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"avgRating\": null },\n      \"website\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"contactCrossCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"marketingClaims\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"mediaCoverage\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"industryMemberships\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"socialMedia\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"reputationAuthority\": {\n      \"linkedinProfile\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"socialMediaProfiles\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"mediaMentions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"proofOfTrading\": {\n      \"premisesPresence\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"branding\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"customerActivity\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"leaseVerification\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"supplierReceipts\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"customerInvoices\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" }\n    }\n  },\n  \"redFlags\": [\n    {\n      \"category\": \"ABN_ACN|BIOMETRICS|FRAUD|CREDIT|REPUTATION|PROOF_OF_TRADING\",\n      \"severity\": \"CRITICAL|HIGH|MEDIUM|LOW\",\n      \"title\": \"Brief title\",\n      \"description\": \"Detailed explanation\",\n      \"affectedCheck\": \"path.to.check\"\n    }\n  ],\n  \"summary\": {\n    \"totalChecks\": 0,\n    \"passedChecks\": 0,\n    \"flaggedChecks\": 0,\n    \"failedChecks\": 0,\n    \"notCompletedChecks\": 0,\n    \"criticalIssues\": [\"list of critical failures\"],\n    \"strengths\": [\"list of strong points\"],\n    \"weaknesses\": [\"list of concerns\"]\n  },\n  \"recommendation\": {\n    \"action\": \"APPROVE|CONDITIONAL_APPROVAL|HOLD|REJECT\",\n    \"riskLevel\": \"LOW|MEDIUM|HIGH|CRITICAL\",\n    \"confidence\": \"HIGH|MEDIUM|LOW\",\n    \"reasoning\": \"Detailed explanation of recommendation\",\n    \"requiredActions\": [\n      {\n        \"priority\": \"IMMEDIATE|HIGH|MEDIUM|LOW\",\n        \"action\": \"Specific action required\",\n        \"reason\": \"Why this is needed\",\n        \"deadline\": \"suggested timeframe\"\n      }\n    ],\n    \"estimatedResolutionTime\": \"timeframe estimate\"\n  },\n  \"assessmentNotes\": \"Any additional observations or context\",\n  \"reviewerComments\": null\n}\n```",
+          "hasOutputParser": true,
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 3,
+        "position": [
+          1072,
+          1104
+        ],
+        "id": "4bac251c-36b0-434e-9c67-e8f9055bc3ce",
+        "name": "Large Business AI Agent"
+      },
+      {
+        "parameters": {
+          "jsonSchemaExample": "{\n  \"businessSize\": \"SMALL\",\n  \"assessmentDate\": \"ISO 8601 date\",\n  \"vendorId\": \"from input\",\n  \"vendorName\": \"from input\",\n  \"checks\": {\n    \"abnAcnCompanyInfo\": {\n      \"abnActive\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"gstRegistered\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"acnRegistered\": { \"status\": \"PASS|FLAG|FAIL|NOT_APPLICABLE\", \"details\": \"...\" },\n      \"tradingDuration\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"businessNameMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"entityStructureEligible\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"biometrics\": {\n      \"livelinessDetection\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"faceMatch\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"documentAuthenticity\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"idValidation\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" }\n    },\n    \"fraudChecks\": {\n      \"personalIdCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bsbCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bankAccountValidation\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"reusedContacts\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"ipGeolocation\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"emailDomain\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"creditCompany\": {\n      \"creditScore\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"score\": null },\n      \"directorStartDate\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"directorMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bureauReference\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"debtOverdue\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"defaults\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"courtActions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"creditTypes\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"creditAuthority\": {\n      \"creditScore\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"score\": null },\n      \"creditFileAge\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"detailsCrossCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"creditEnquiries\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"openAccounts\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"paymentRecord\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"defaults\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"courtActions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"failedVentures\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"reputationCompany\": {\n      \"onlineReviews\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"avgRating\": null },\n      \"website\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"contactCrossCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"marketingClaims\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"mediaCoverage\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"industryMemberships\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"socialMedia\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"reputationAuthority\": {\n      \"linkedinProfile\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"socialMediaProfiles\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"mediaMentions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"proofOfTrading\": {\n      \"premisesPresence\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"branding\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"customerActivity\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"leaseVerification\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"supplierReceipts\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"customerInvoices\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" }\n    }\n  },\n  \"redFlags\": [\n    {\n      \"category\": \"ABN_ACN|BIOMETRICS|FRAUD|CREDIT|REPUTATION|PROOF_OF_TRADING|CONDITIONAL\",\n      \"severity\": \"CRITICAL|HIGH|MEDIUM|LOW\",\n      \"title\": \"Brief title\",\n      \"description\": \"Detailed explanation\",\n      \"affectedCheck\": \"path.to.check\"\n    }\n  ],\n  \"summary\": {\n    \"abnAcnCompanyInfo\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"biometrics\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"fraudChecks\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"creditCompany\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"creditAuthority\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"reputationCompany\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"reputationAuthority\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"proofOfTrading\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    }\n  },\n  \"recommendation\": {\n    \"action\": \"APPROVE|CONDITIONAL_APPROVAL|HOLD|REJECT\",\n    \"riskLevel\": \"LOW|MEDIUM|HIGH|CRITICAL\",\n    \"confidence\": \"HIGH|MEDIUM|LOW\",\n    \"reasoning\": \"Detailed explanation of recommendation\",\n    \"requiredActions\": [\n      {\n        \"priority\": \"IMMEDIATE|HIGH|MEDIUM|LOW\",\n        \"action\": \"Specific action required\",\n        \"reason\": \"Why this is needed\"\n      }\n    ]\n  }\n}",
+          "autoFix": true
+        },
+        "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+        "typeVersion": 1.3,
+        "position": [
+          1264,
+          1328
+        ],
+        "id": "f252805e-afb6-44ae-841f-a447a5073311",
+        "name": "Structured Output Parser Large"
+      },
+      {
+        "parameters": {
+          "jsonSchemaExample": "{\n  \"businessSize\": \"SMALL\",\n  \"assessmentDate\": \"ISO 8601 date\",\n  \"vendorId\": \"from input\",\n  \"vendorName\": \"from input\",\n  \"checks\": {\n    \"abnAcnCompanyInfo\": {\n      \"abnActive\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"gstRegistered\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"acnRegistered\": { \"status\": \"PASS|FLAG|FAIL|NOT_APPLICABLE\", \"details\": \"...\" },\n      \"tradingDuration\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"businessNameMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"entityStructureEligible\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"biometrics\": {\n      \"livelinessDetection\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"faceMatch\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"documentAuthenticity\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"idValidation\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" }\n    },\n    \"fraudChecks\": {\n      \"personalIdCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bsbCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bankAccountValidation\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"reusedContacts\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"ipGeolocation\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"emailDomain\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"creditCompany\": {\n      \"creditScore\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"score\": null },\n      \"directorStartDate\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"directorMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bureauReference\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"debtOverdue\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"defaults\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"courtActions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"creditTypes\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"creditAuthority\": {\n      \"creditScore\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"score\": null },\n      \"creditFileAge\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"detailsCrossCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"creditEnquiries\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"openAccounts\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"paymentRecord\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"defaults\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"courtActions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"failedVentures\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"reputationCompany\": {\n      \"onlineReviews\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"avgRating\": null },\n      \"website\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"contactCrossCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"marketingClaims\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"mediaCoverage\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"industryMemberships\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"socialMedia\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"reputationAuthority\": {\n      \"linkedinProfile\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"socialMediaProfiles\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"mediaMentions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"proofOfTrading\": {\n      \"premisesPresence\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"branding\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"customerActivity\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"leaseVerification\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"supplierReceipts\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"customerInvoices\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" }\n    }\n  },\n  \"redFlags\": [\n    {\n      \"category\": \"ABN_ACN|BIOMETRICS|FRAUD|CREDIT|REPUTATION|PROOF_OF_TRADING|CONDITIONAL\",\n      \"severity\": \"CRITICAL|HIGH|MEDIUM|LOW\",\n      \"title\": \"Brief title\",\n      \"description\": \"Detailed explanation\",\n      \"affectedCheck\": \"path.to.check\"\n    }\n  ],\n  \"summary\": {\n    \"abnAcnCompanyInfo\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"biometrics\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"fraudChecks\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"creditCompany\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"creditAuthority\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"reputationCompany\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"reputationAuthority\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"proofOfTrading\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    }\n  },\n  \"recommendation\": {\n    \"action\": \"APPROVE|CONDITIONAL_APPROVAL|HOLD|REJECT\",\n    \"riskLevel\": \"LOW|MEDIUM|HIGH|CRITICAL\",\n    \"confidence\": \"HIGH|MEDIUM|LOW\",\n    \"reasoning\": \"Detailed explanation of recommendation\",\n    \"requiredActions\": [\n      {\n        \"priority\": \"IMMEDIATE|HIGH|MEDIUM|LOW\",\n        \"action\": \"Specific action required\",\n        \"reason\": \"Why this is needed\"\n      }\n    ]\n  }\n}",
+          "autoFix": true
+        },
+        "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+        "typeVersion": 1.3,
+        "position": [
+          1168,
+          512
+        ],
+        "id": "42e29e9e-0679-4b74-8a48-eb573b1ac86e",
+        "name": "Structured Output Parser Medium"
+      },
+      {
+        "parameters": {
+          "jsonSchemaExample": "{\n  \"businessSize\": \"SMALL\",\n  \"assessmentDate\": \"ISO 8601 date\",\n  \"vendorId\": \"from input\",\n  \"vendorName\": \"from input\",\n  \"checks\": {\n    \"abnAcnCompanyInfo\": {\n      \"abnActive\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"gstRegistered\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"acnRegistered\": { \"status\": \"PASS|FLAG|FAIL|NOT_APPLICABLE\", \"details\": \"...\" },\n      \"tradingDuration\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"businessNameMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"entityStructureEligible\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"biometrics\": {\n      \"livelinessDetection\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"faceMatch\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"documentAuthenticity\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"idValidation\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" }\n    },\n    \"fraudChecks\": {\n      \"personalIdCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bsbCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bankAccountValidation\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"reusedContacts\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"ipGeolocation\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"emailDomain\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"creditCompany\": {\n      \"creditScore\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"score\": null },\n      \"directorStartDate\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"directorMatch\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"bureauReference\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"debtOverdue\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"defaults\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"courtActions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"creditTypes\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"creditAuthority\": {\n      \"creditScore\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"score\": null },\n      \"creditFileAge\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"detailsCrossCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"creditEnquiries\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"openAccounts\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"paymentRecord\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"defaults\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"courtActions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"failedVentures\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"reputationCompany\": {\n      \"onlineReviews\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\", \"avgRating\": null },\n      \"website\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"contactCrossCheck\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"marketingClaims\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"mediaCoverage\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"industryMemberships\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"socialMedia\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"reputationAuthority\": {\n      \"linkedinProfile\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"socialMediaProfiles\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" },\n      \"mediaMentions\": { \"status\": \"PASS|FLAG|FAIL\", \"details\": \"...\" }\n    },\n    \"proofOfTrading\": {\n      \"premisesPresence\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"branding\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"customerActivity\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"leaseVerification\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"supplierReceipts\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" },\n      \"customerInvoices\": { \"status\": \"PASS|FLAG|FAIL|NOT_COMPLETED\", \"details\": \"...\" }\n    }\n  },\n  \"redFlags\": [\n    {\n      \"category\": \"ABN_ACN|BIOMETRICS|FRAUD|CREDIT|REPUTATION|PROOF_OF_TRADING|CONDITIONAL\",\n      \"severity\": \"CRITICAL|HIGH|MEDIUM|LOW\",\n      \"title\": \"Brief title\",\n      \"description\": \"Detailed explanation\",\n      \"affectedCheck\": \"path.to.check\"\n    }\n  ],\n  \"summary\": {\n    \"abnAcnCompanyInfo\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"biometrics\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"fraudChecks\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"creditCompany\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"creditAuthority\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"reputationCompany\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"reputationAuthority\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    },\n    \"proofOfTrading\": {\n      \"status\": \"PASS|FLAG|FAIL\",\n      \"summary\": \"Brief 1-2 sentence summary of this category's results\"\n    }\n  },\n  \"recommendation\": {\n    \"action\": \"APPROVE|CONDITIONAL_APPROVAL|HOLD|REJECT\",\n    \"riskLevel\": \"LOW|MEDIUM|HIGH|CRITICAL\",\n    \"confidence\": \"HIGH|MEDIUM|LOW\",\n    \"reasoning\": \"Detailed explanation of recommendation\",\n    \"requiredActions\": [\n      {\n        \"priority\": \"IMMEDIATE|HIGH|MEDIUM|LOW\",\n        \"action\": \"Specific action required\",\n        \"reason\": \"Why this is needed\"\n      }\n    ]\n  }\n}",
+          "autoFix": true
+        },
+        "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+        "typeVersion": 1.3,
+        "position": [
+          1232,
+          -112
+        ],
+        "id": "107d4710-5fa7-4a39-b911-988de02b130c",
+        "name": "Structured Output Parser Small",
+        "notesInFlow": false
+      },
+      {
+        "parameters": {
+          "endpoint": "https://api.staging.cloud.brighte.com.au/v2/graphql",
+          "query": "=mutation UpdateApplicationWorkflowExecution($input: AccreditationUpdateApplicationWorkflowExecutionInput!) {\n  updateApplicationWorkflowExecution(input: $input) {\n    applicationId\n    executionId\n    id\n    status\n    workflowId\n    workflowReport\n  }\n}",
+          "variables": "={\n  \"input\": {\n    \"applicationId\": \"{{$('Webhook Response').item.json.body.id }}\",\n    \"executionId\": \"{{ $execution.id }}\",\n    \"workflowId\": \"{{ $workflow.id }}\",\n    \"status\": \"COMPLETED\",\n    \"workflowReport\": {{ JSON.stringify($json.output) }}\n  }\n}"
+        },
+        "type": "CUSTOM.CustomGraphQL",
+        "typeVersion": 1,
+        "position": [
+          1536,
+          1104
+        ],
+        "id": "c6fb8979-15b0-4c48-a11a-2bad3568076f",
+        "name": "Save Report Large Business"
+      },
+      {
+        "parameters": {
+          "endpoint": "https://api.staging.cloud.brighte.com.au/v2/graphql",
+          "query": "=mutation UpdateApplicationWorkflowExecution($input: AccreditationUpdateApplicationWorkflowExecutionInput!) {\n  updateApplicationWorkflowExecution(input: $input) {\n    applicationId\n    executionId\n    id\n    status\n    workflowId\n    workflowReport\n  }\n}",
+          "variables": "={\n  \"input\": {\n    \"applicationId\": \"{{$('Webhook Response').item.json.body.id }}\",\n    \"executionId\": \"{{ $execution.id }}\",\n    \"workflowId\": \"{{ $workflow.id }}\",\n    \"status\": \"COMPLETED\",\n    \"workflowReport\": {{ JSON.stringify($json.output) }}\n  }\n}"
+        },
+        "type": "CUSTOM.CustomGraphQL",
+        "typeVersion": 1,
+        "position": [
+          1536,
+          496
+        ],
+        "id": "d69b4a90-a883-4119-90b8-15706ae34a2c",
+        "name": "Save Report Medium Business"
+      },
+      {
+        "parameters": {
+          "endpoint": "https://api.staging.cloud.brighte.com.au/v2/graphql",
+          "query": "=mutation UpdateApplicationWorkflowExecution($input: AccreditationUpdateApplicationWorkflowExecutionInput!) {\n  updateApplicationWorkflowExecution(input: $input) {\n    applicationId\n    executionId\n    id\n    status\n    workflowId\n    workflowReport\n  }\n}",
+          "variables": "={\n  \"input\": {\n    \"applicationId\": \"{{$('Webhook Response').item.json.body.id }}\",\n    \"executionId\": \"{{ $execution.id }}\",\n    \"workflowId\": \"{{ $workflow.id }}\",\n    \"status\": \"COMPLETED\",\n    \"workflowReport\": {{ JSON.stringify($json.output) }}\n  }\n}"
+        },
+        "type": "CUSTOM.CustomGraphQL",
+        "typeVersion": 1,
+        "position": [
+          1536,
+          -112
+        ],
+        "id": "3c21b72f-3949-4739-ad4d-72aa89f9a591",
+        "name": "Save Report Small Business"
+      },
+      {
+        "parameters": {
+          "endpoint": "https://api.staging.cloud.brighte.com.au/v2/graphql",
+          "query": "=mutation RequestCompanyCreditCheck($input: AccreditationCreateCompanyCheckInput!) {\n  requestCompanyCreditCheck(input: $input) {\n    companyCreditCheck\n    businessSize\n    abn\n    accountBsb\n    acn\n    avgDealSize\n    companyAcn\n    created\n    declarationConsent\n    email\n    energyTechSeller\n    entityBusinessName\n    entityLegalName\n    entityStructure\n    entityTradingName\n    financeProviders\n    financeTypes\n    id\n    individuals {\n      address {\n        country\n        postcode\n        state\n        streetName\n        streetNumber\n        suburb\n        unitNumber\n      }\n      applicationId\n      dob\n      driverLicenseNumber\n      email\n      firstName\n      id\n      identityVerificationData\n      identityVerificationStatus\n      individualCreditCheck\n      jobType\n      lastName\n      phone\n      signerOrder\n    }\n    installerEngagement\n    installersAccreditedSaa\n    isFinanceProvider\n    leadGenMethod\n    numberOfContractors\n    numberOfEmployees\n    numberOfInstallation\n    numberOfLead\n    numberOfQuote\n    numberOfSaleAgents\n    prevAbn\n    productOfferings\n    scopeOfServiceArea\n    state\n    status\n    submittedAt\n    targetMarket\n    tradingDuration\n    websiteUrl\n  }\n}",
+          "variables": "={\n  \"input\": {\n    \"applicationId\": \"{{ $('Webhook Start').item.json.body.id }}\"\n  }\n}"
+        },
+        "type": "CUSTOM.CustomGraphQL",
+        "typeVersion": 1,
+        "position": [
+          -688,
+          432
+        ],
+        "id": "cfac96b4-362a-40e2-8950-5c1262452de6",
+        "name": "Company Credit Check"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 3
+            },
+            "conditions": [
+              {
+                "id": "c4a80fe2-54b6-408b-a3a9-69feeacdb40a",
+                "leftValue": "={{ $('Webhook Response').item.json.body.acn || $('Webhook Response').item.json.body.companyAcn }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "string",
+                  "operation": "notEmpty",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          -1040,
+          496
+        ],
+        "id": "875222cc-1eb7-4924-9bc8-c148dfdf081d",
+        "name": "Has company ACN?"
+      },
+      {
+        "parameters": {
+          "endpoint": "https://api.staging.cloud.brighte.com.au/v2/graphql",
+          "query": "query AbrAbnLookup($input: AbrAbnLookupInput!) {\n  abrAbnLookup(input: $input) {\n    abn\n    entityName\n    abnStatus\n    abnStatusEffectiveFrom\n    acn\n    addressDate\n    gst    \n  }\n}",
+          "variables": "={\n  \"input\": {\n    \"abn\": {{ JSON.stringify($json.body.abn) }}\n  }\n}"
+        },
+        "type": "n8n-nodes-base.graphql",
+        "typeVersion": 1.1,
+        "position": [
+          -1200,
+          496
+        ],
+        "id": "a5466378-1a05-4f0d-9eab-0a28ef51c94f",
+        "name": "ABN Lookup"
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1,
+        "position": [
+          1216,
+          96
+        ],
+        "id": "8ed44d03-40e4-4cf9-953f-4603be8a2245",
+        "name": "Google Gemini Chat Model"
+      },
+      {
+        "parameters": {
+          "endpoint": "https://api.staging.cloud.brighte.com.au/v2/graphql",
+          "query": "mutation RequestIndividualsCreditCheck($input: AccreditationCreateIndividualCheckInput!) {\n  requestIndividualsCreditCheck(input: $input) {\n    applicant {\n      firstName\n      lastName\n      email\n      mobile\n    }\n    individuals {\n      identityVerificationData\n      identityVerificationStatus\n      individualCreditCheck\n      address {\n        country\n        postcode\n        state\n        streetName\n        streetNumber\n        suburb\n        unitNumber\n      }\n      firstName\n      lastName\n      jobType\n    }\n    id\n    abn\n    accountBsb\n    accountName\n    accountNumber\n    acn\n    businessSize\n    companyAcn\n    companyCreditCheck\n    created\n    energyTechSeller\n    entityBusinessName\n    entityStructure\n    entityTradingName\n    prevAbn\n    state\n    submittedAt\n    websiteUrl\n    tradingDuration\n    installersAccreditedSaa\n    targetMarket\n  }\n}",
+          "variables": "={\n  \"input\": {\n    \"applicationId\": \"{{ $('Webhook Start').item.json.body.id }}\",\n    \"refresh\": false\n  }\n}"
+        },
+        "type": "CUSTOM.CustomGraphQL",
+        "typeVersion": 1,
+        "position": [
+          -432,
+          560
+        ],
+        "id": "d44366c1-a9d0-405c-a545-ed9fe0c105c2",
+        "name": "Individual Credit Check"
+      },
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "accreditation/start",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          -1856,
+          496
+        ],
+        "id": "ac049630-4bc9-4a1d-aede-7c74f9cc5a25",
+        "name": "Webhook Start",
+        "webhookId": "837ec350-283f-4c39-b0bf-f9cb847f5b1f"
+      },
+      {
+        "parameters": {
+          "jwksUrl": "https://brighte-staging.au.auth0.com/.well-known/jwks.json",
+          "audience": "https://workflow.staging.cloud.brighte.com.au/webhook",
+          "scopes": "create:accreditation-workflow"
+        },
+        "type": "CUSTOM.verifyAccessToken",
+        "typeVersion": 1,
+        "position": [
+          -1648,
+          496
+        ],
+        "id": "ddda4356-e5cb-48a2-a418-a4754e8d3b66",
+        "name": "Verify Access Token",
+        "onError": "continueErrorOutput"
+      },
+      {
+        "parameters": {
+          "content": "## Authentication\n**Double click** to edit me. [Guide](https://docs.n8n.io/workflows/components/sticky-notes/)",
+          "height": 416,
+          "width": 640,
+          "color": 4
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -1888,
+          368
+        ],
+        "id": "75f2efb1-f857-4835-b22c-c66e49dafe6d",
+        "name": "Sticky Note"
+      },
+      {
+        "parameters": {
+          "content": "## ABN/ACN Lookup\n**Double click** to edit me. [Guide](https://docs.n8n.io/workflows/components/sticky-notes/)",
+          "height": 416,
+          "width": 336,
+          "color": 4
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -1232,
+          368
+        ],
+        "id": "44de5d55-d558-4d7d-a369-1067e051d1aa",
+        "name": "Sticky Note1"
+      },
+      {
+        "parameters": {
+          "content": "## Company Credit / Individual Credit Check\n**Double click** to edit me. [Guide](https://docs.n8n.io/workflows/components/sticky-notes/)",
+          "height": 416,
+          "width": 608,
+          "color": 4
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -880,
+          368
+        ],
+        "id": "d0e6113f-7952-4f19-8d0f-ce5a494f1999",
+        "name": "Sticky Note2"
+      },
+      {
+        "parameters": {
+          "modelName": "models/gemini-3-flash-preview",
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1,
+        "position": [
+          816,
+          -96
+        ],
+        "id": "2798ce0e-5ef6-40c5-8f82-4a1f0411d5b9",
+        "name": "Google Gemini Chat Model1"
+      },
+      {
+        "parameters": {
+          "modelName": "models/gemini-3-flash-preview",
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1,
+        "position": [
+          816,
+          496
+        ],
+        "id": "9ee496fd-1ed6-4d68-9101-78de41f1d481",
+        "name": "Google Gemini Chat Model2"
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1,
+        "position": [
+          1088,
+          720
+        ],
+        "id": "7e876601-9a6e-4aea-9728-4270e25cddec",
+        "name": "Google Gemini Chat Model3"
+      },
+      {
+        "parameters": {
+          "modelName": "models/gemini-3-pro-preview",
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1,
+        "position": [
+          928,
+          1312
+        ],
+        "id": "940eac0f-613e-4d65-95c3-e8567ab50a6f",
+        "name": "Google Gemini Chat Model4"
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1,
+        "position": [
+          1360,
+          1536
+        ],
+        "id": "9b55f6c6-6f83-4d33-824a-7fc9b32b4dee",
+        "name": "Google Gemini Chat Model5"
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={\n  \"applicationId\": \"{{ $('Webhook Start').item.json.body.id }}\",\n  \"executionId\": \"{{ $execution.id }}\",\n  \"workflowId\": \"{{ $workflow.id }}\"\n} ",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.4,
+        "position": [
+          -1376,
+          448
+        ],
+        "id": "0459d5f5-02c9-4c90-b896-2f61cf5b7df5",
+        "name": "Webhook Response"
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "{\n  \"statusCode\": 401,\n  \"error\": \"Unauthorized\",\n  \"message\": \"Invalid or expired access token\"\n}",
+          "options": {
+            "responseCode": 401
+          }
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          -1440,
+          592
+        ],
+        "id": "6abca35a-e138-463e-9ead-7a1c6083b53a",
+        "name": "Respond to Webhook"
+      },
+      {
+        "parameters": {
+          "content": "## Aggregation Data / Company Size Switch\n",
+          "height": 416,
+          "width": 608,
+          "color": 4
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -256,
+          368
+        ],
+        "id": "406bda2c-1a8e-4450-959d-e1ede26ea74a",
+        "name": "Sticky Note3"
+      },
+      {
+        "parameters": {
+          "jsCode": "const assessmentData = {\n  // Business Information\n  accreditationApplicationId: $input.first().json.data.requestIndividualsCreditCheck.id,\n  vendorName: $input.first().json.data.requestIndividualsCreditCheck.entityBusinessName,\n  currentTimeStamp: new Date().toISOString(),\n  businessSize: $input.first().json.data.requestIndividualsCreditCheck.businessSize,\n  applicant: $input.first().json.data.requestIndividualsCreditCheck.applicant,\n\n  \n  abnAcnInfo: {\n    abn: $input.first().json.data.requestIndividualsCreditCheck.abn,\n    acn: $input.first().json.data.requestIndividualsCreditCheck.acn,\n    trustCompanyAcn: $input.first().json.data.requestIndividualsCreditCheck.companyAcn,\n    entityBusinessName: $input.first().json.data.requestIndividualsCreditCheck.entityBusinessName,\n    entityTradingName: $input.first().json.data.requestIndividualsCreditCheck.entityTradingName,\n    state: $input.first().json.data.requestIndividualsCreditCheck.state,\n    tradingDurationMonths: $input.first().json.data.requestIndividualsCreditCheck.tradingDuration,\n    targetMarket: $input.first().json.data.requestIndividualsCreditCheck.targetMarket,\n    websiteUrl: $input.first().json.data.requestIndividualsCreditCheck.websiteUrl,\n    // ABN Lookup results\n    abnRealTimeLookupData: $('ABN Lookup').first().json.data.abrAbnLookup,\n    entityStructure: $input.first().json.data.requestIndividualsCreditCheck.entityStructure,\n    companyIdentityCreditCheck: $input.first().json.data.requestIndividualsCreditCheck.companyCreditCheck ? $input.first().json.data.requestIndividualsCreditCheck.companyCreditCheck['company-enquiry-report']['company-response']['company-identity']: null\n  },\n  \n  individuals: $input.first().json.data.requestIndividualsCreditCheck.individuals,\n  \n  creditCompany: $input.first().json.data.requestIndividualsCreditCheck.companyCreditCheck,\n  \n  creditAuthority:  $input.first().json.data.requestIndividualsCreditCheck.individuals,\n  \n  reputationCompany:  {},\n  \n  reputationAuthority: {},\n  \n  proofOfTrading: {},\n  \n  fraudChecks: {\n    accountBsb: $input.first().json.data.requestIndividualsCreditCheck.accountBsb,\n    accountName: $input.first().json.data.requestIndividualsCreditCheck.accountName,\n    accountNumber: $input.first().json.data.requestIndividualsCreditCheck.accountNumber\n  }\n};\n\nreturn { json: { assessmentData } };"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          -144,
+          544
+        ],
+        "id": "bb02999b-4ee6-42f7-b890-13470914f0ee",
+        "name": "Aggregation Data"
+      },
+      {
+        "parameters": {
+          "sessionIdType": "customKey",
+          "sessionKey": "={{ $json.assessmentData.accreditationApplicationId }}-{{ $execution.id }}-{{ $workflow.id }}"
+        },
+        "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+        "typeVersion": 1.3,
+        "position": [
+          960,
+          -112
+        ],
+        "id": "7064df8c-6466-4fcf-b5f5-3f6cb7c29fa9",
+        "name": "Simple Memory"
+      },
+      {
+        "parameters": {
+          "sessionIdType": "customKey",
+          "sessionKey": "={{ $json.assessmentData.accreditationApplicationId }}-{{ $execution.id }}-{{ $workflow.id }}"
+        },
+        "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+        "typeVersion": 1.3,
+        "position": [
+          1040,
+          496
+        ],
+        "id": "b2439248-4eb8-45fd-aad0-b1dd2e5ba329",
+        "name": "Simple Memory1"
+      },
+      {
+        "parameters": {
+          "sessionIdType": "customKey",
+          "sessionKey": "={{ $json.assessmentData.accreditationApplicationId }}-{{ $execution.id }}-{{ $workflow.id }}"
+        },
+        "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+        "typeVersion": 1.3,
+        "position": [
+          1088,
+          1312
+        ],
+        "id": "fcaf5bce-0c83-45af-bdee-ec67232e2dc9",
+        "name": "Simple Memory2"
+      },
+      {
+        "parameters": {
+          "toolDescription": "ALWAYS use this tool when you need to check whether a user already exists\nby email for application fraud detection.\n\nInput:\n- email (string): the user's email address\n\nThis tool returns:\n- exists (boolean): true if a user with this email already exists\n- userId (string | null): existing user ID if found\n\nYou MUST call this tool before making any application fraud decision\nwhenever an email address is provided.",
+          "authentication": "oAuth2",
+          "endpoint": "https://api.staging.cloud.brighte.com.au/v2/graphql",
+          "query": "=query Users($filter: UsersFilter) {\n  users(filter: $filter) {\n    firstName\n    lastName\n    mobile\n    email\n    role {\n      displayName\n    }\n  }\n}",
+          "variables": "={\n  \"filter\": {\n    \"roleName\": {\n      \"in\": [\n        \"TEAM\",\n        \"VENDOR\"\n      ]\n    },\n    \"OR\": [\n      {\n        \"email\": {\n          \"contains\": \"{{ $json.assessmentData.applicant.email }}\"\n        }\n      }\n    ]\n  }\n}"
+        },
+        "type": "n8n-nodes-base.graphqlTool",
+        "typeVersion": 1.1,
+        "position": [
+          1088,
+          -96
+        ],
+        "id": "c4105ed4-94fa-428f-b47f-e00ca0687821",
+        "name": "GraphQL"
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+        "typeVersion": 1.2,
+        "position": [
+          832,
+          128
+        ],
+        "id": "29d6002a-6536-4e99-8a59-f08c87ef4531",
+        "name": "MCP Client"
+      }
+    ],
+    "connections": {
+      "Switch": {
+        "main": [
+          [
+            {
+              "node": "Small Business AI Agent",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Medium Business AI Agent",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Large Business AI Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Small Business AI Agent": {
+        "main": [
+          [
+            {
+              "node": "Save Report Small Business",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Medium Business AI Agent": {
+        "main": [
+          [
+            {
+              "node": "Save Report Medium Business",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Large Business AI Agent": {
+        "main": [
+          [
+            {
+              "node": "Save Report Large Business",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Structured Output Parser Large": {
+        "ai_outputParser": [
+          [
+            {
+              "node": "Large Business AI Agent",
+              "type": "ai_outputParser",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Structured Output Parser Medium": {
+        "ai_outputParser": [
+          [
+            {
+              "node": "Medium Business AI Agent",
+              "type": "ai_outputParser",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Structured Output Parser Small": {
+        "ai_outputParser": [
+          [
+            {
+              "node": "Small Business AI Agent",
+              "type": "ai_outputParser",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Company Credit Check": {
+        "main": [
+          [
+            {
+              "node": "Individual Credit Check",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has company ACN?": {
+        "main": [
+          [
+            {
+              "node": "Company Credit Check",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Individual Credit Check",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "ABN Lookup": {
+        "main": [
+          [
+            {
+              "node": "Has company ACN?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Google Gemini Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Structured Output Parser Small",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Individual Credit Check": {
+        "main": [
+          [
+            {
+              "node": "Aggregation Data",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Webhook Start": {
+        "main": [
+          [
+            {
+              "node": "Verify Access Token",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verify Access Token": {
+        "main": [
+          [
+            {
+              "node": "Webhook Response",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Google Gemini Chat Model1": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Small Business AI Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Google Gemini Chat Model2": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Medium Business AI Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Google Gemini Chat Model3": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Structured Output Parser Medium",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Google Gemini Chat Model4": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Large Business AI Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Google Gemini Chat Model5": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Structured Output Parser Large",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Webhook Response": {
+        "main": [
+          [
+            {
+              "node": "ABN Lookup",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Aggregation Data": {
+        "main": [
+          [
+            {
+              "node": "Switch",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Simple Memory": {
+        "ai_memory": [
+          [
+            {
+              "node": "Small Business AI Agent",
+              "type": "ai_memory",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Simple Memory1": {
+        "ai_memory": [
+          [
+            {
+              "node": "Medium Business AI Agent",
+              "type": "ai_memory",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Simple Memory2": {
+        "ai_memory": [
+          [
+            {
+              "node": "Large Business AI Agent",
+              "type": "ai_memory",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "GraphQL": {
+        "ai_tool": [
+          [
+            {
+              "node": "Small Business AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "pinData": {},
+    "meta": {
+      "instanceId": "6909daed105509be9851277b02174b2f9e4c74c415dcb3703f51172f81a8e287"
+    }
+  }
